@@ -1,0 +1,14 @@
+# Dashboard display helper: least-privilege device access. Rendered from /etc/dashboard/hardware.conf by install.sh.
+# Matches devices by name, never by wildcard.
+
+# Backlight: the two files the helper writes become group-writable for dashctl. Nothing else about the device changes.
+ACTION=="add|change", SUBSYSTEM=="backlight", KERNEL=="@BACKLIGHT@", \
+  RUN+="/usr/bin/chgrp dashctl /sys%p/brightness /sys%p/bl_power", \
+  RUN+="/usr/bin/chmod g+w /sys%p/brightness /sys%p/bl_power"
+
+# @IF:TOUCH_DEVICE@
+# Touchscreen only (not the pen, not the touchpad): one extra read-only ACL entry for dashctl, plus a stable name.
+# Owner and group stay root:input 0660, so the desktop session and labwc (which get the device through logind) are unaffected.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event[0-9]*", ATTRS{name}=="@TOUCH_DEVICE@", \
+  SYMLINK+="input/dash-touch", RUN+="/usr/bin/setfacl -m u:dashctl:r $devnode"
+# @ENDIF@

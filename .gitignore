@@ -1,0 +1,16 @@
+# Credentials and local state: never commit these
+secrets/
+.env
+*.env
+var/
+backups/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Python and editor clutter
+__pycache__/
+*.pyc
+.venv/
+.claude/settings.local.json

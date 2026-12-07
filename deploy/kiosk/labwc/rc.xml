@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- Kiosk compositor config, rendered from /etc/dashboard/hardware.conf by install.sh. Root-owned; the kiosk user cannot change it.
+     No <keyboard>/<mouse> default bindings: no root menu, no Alt+Tab, no window shortcuts.
+     Ctrl+Alt+F1..F12 still switches VT (handled by the compositor session, not by this file). -->
+<labwc_config>
+  <core>
+    <gap>0</gap>
+  </core>
+  <focus>
+    <followMouse>no</followMouse>
+  </focus>
+  <keyboard>
+  </keyboard>
+  <mouse>
+  </mouse>
+  <!-- @IF:TOUCH_DEVICE@ -->
+  <!-- Native touch events go to the browser (no mouse emulation). Mapped to the panel so the
+       compositor applies the output rotation to touch coordinates. -->
+  <touch deviceName="@TOUCH_DEVICE@" mapToOutput="@OUTPUT@" mouseEmulation="no"/>
+  <!-- @ENDIF@ -->
+</labwc_config>

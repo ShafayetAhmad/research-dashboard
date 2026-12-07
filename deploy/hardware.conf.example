@@ -1,0 +1,37 @@
+# Hardware settings for the kiosk and the display helper.
+# install.sh copies this file to /etc/dashboard/hardware.conf the first time and never overwrites it.
+# Edit /etc/dashboard/hardware.conf, then run `sudo ./install.sh display` and `sudo ./install.sh kiosk` again.
+# Shell syntax: KEY=value, no spaces around "=". Quote values that contain spaces.
+
+# Backlight device: one of the names in `ls /sys/class/backlight`.
+# Typical values: intel_backlight, amdgpu_bl0, acpi_video0.
+BACKLIGHT=intel_backlight
+
+# Touchscreen name exactly as the kernel reports it. Find it with:
+#   grep -A1 'Name=' /proc/bus/input/devices      (or: sudo libinput list-devices)
+# Pick the finger/touch device, not the pen or the touchpad.
+# Leave empty if the screen has no touch. Then "Screen off" stays disabled, because nothing could wake the panel.
+TOUCH_DEVICE=""
+
+# Wayland output name of the panel. Built-in laptop panels are usually eDP-1.
+# Check with `wlr-randr` inside the kiosk session, or `ls /sys/class/drm` (card1-eDP-1 -> eDP-1).
+OUTPUT=eDP-1
+
+# Rotation of the output in degrees: 0, 90, 180 or 270. Use 90 or 270 for a portrait screen.
+# After changing it, open http://127.0.0.1:8750/touchtest.html on the screen to check the touch mapping.
+TRANSFORM=90
+
+# Optional, only for machines with two GPUs: the DRM device that drives the panel, for example /dev/dri/card1.
+# Leave empty to let the compositor choose.
+DRM_DEVICE=""
+
+# Virtual terminal the kiosk runs on. The desktop login (if any) stays on its own VT.
+KIOSK_VT=3
+
+# Browser command for the kiosk. Any Chromium-based browser with --kiosk and Wayland support works.
+# Examples: google-chrome, chromium, chromium-browser
+BROWSER=google-chrome
+
+# Memory limits for the whole kiosk session (browser included). Raise them on machines with more RAM.
+KIOSK_MEMORY_HIGH=1000M
+KIOSK_MEMORY_MAX=1200M

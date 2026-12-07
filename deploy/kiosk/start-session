@@ -1,0 +1,15 @@
+#!/bin/sh
+# Starts the kiosk compositor and restarts it if it dies (with back-off). Run from the kiosk user's login on the kiosk VT.
+CFG=/opt/personal-dashboard/kiosk/labwc
+quick=0
+while :; do
+  started=$(date +%s)
+  labwc -C "$CFG"
+  # The compositor is gone: its children (the browser supervisor and the browser) must not outlive it,
+  # or the restarted session would run two supervisors against one browser profile.
+  pkill -u "$(id -u)" -f /opt/personal-dashboard/kiosk/kiosk-run 2>/dev/null
+  pkill -u "$(id -u)" -x chrome 2>/dev/null
+  pkill -u "$(id -u)" -x chromium 2>/dev/null
+  if [ $(( $(date +%s) - started )) -lt 15 ]; then quick=$((quick + 1)); else quick=0; fi
+  [ "$quick" -gt 4 ] && sleep 60 || sleep 2
+done

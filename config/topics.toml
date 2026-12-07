@@ -1,0 +1,59 @@
+# Research topics for ranking. This is an EXAMPLE profile ("AI for climate and weather" plus general AI topics):
+# replace the topics, keywords and arXiv queries with your own field.
+# After installing, the live copy is /etc/dashboard/topics.toml. Apply changes with: dashboardctl restart
+#
+# How ranking works (transparent, no model):
+#   score = weight of the best matching tier (or a journal's `prior`, if higher) + 5 per matched keyword (up to 25)
+#           + recency (20 for today, 1 less per day of age)
+# Keyword matching is case-insensitive on title + abstract, on whole words.
+
+[tier_weights]
+t1 = 100
+t2 = 50
+t3 = 25
+
+# A topic with needs_ai = true is meant as "AI x domain". If its domain keywords match but none of these AI
+# keywords do, the item is demoted one tier, so plain domain papers rank below AI-for-domain papers.
+[ai_signal]
+keywords = ["machine learning", "deep learning", "neural network", "neural", "artificial intelligence", "ai",
+            "llm", "large language model", "reinforcement learning", "surrogate", "graph neural", "transformer",
+            "data-driven", "generative", "foundation model", "physics-informed", "agent-based", "multi-agent"]
+
+[[topic]]
+name = "AI for climate and weather"
+tier = 1
+needs_ai = true
+keywords = ["climate", "weather forecasting", "weather prediction", "precipitation", "extreme weather", "flood",
+            "heatwave", "drought", "tropical cyclone"]
+# arXiv search syntax: https://info.arxiv.org/help/api/user-manual.html#query_details
+arxiv = '(all:"weather forecasting" OR all:"climate model" OR all:"extreme weather") AND (cat:cs.LG OR cat:cs.AI OR cat:physics.ao-ph)'
+
+[[topic]]
+name = "Fluid dynamics for the atmosphere and ocean"
+tier = 1
+needs_ai = true
+# needs_context: the topic stays tier 1 only if one of these words also appears; otherwise it drops one more tier.
+# Here: AI x CFD counts only with an atmosphere/ocean context, not for, say, aircraft wings.
+needs_context = ["atmosphere", "atmospheric", "ocean", "climate", "weather"]
+keywords = ["computational fluid dynamics", "cfd", "large eddy simulation", "turbulence", "navier-stokes"]
+arxiv = '(all:"computational fluid dynamics" OR all:turbulence) AND (cat:cs.LG OR cat:physics.flu-dyn) AND (all:atmosphere OR all:ocean OR all:climate)'
+
+[[topic]]
+name = "LLM / RAG / agents"
+tier = 2
+keywords = ["large language model", "llm", "retrieval-augmented", "retrieval augmented", "rag", "ai agent", "llm agent",
+            "multi-agent", "agentic", "tool use", "reasoning model"]
+arxiv = '(cat:cs.CL OR cat:cs.AI OR cat:cs.MA) AND (all:"retrieval-augmented generation" OR all:"multi-agent" OR all:"LLM agents")'
+
+[[topic]]
+name = "AI safety and interpretability"
+tier = 2
+keywords = ["ai safety", "alignment", "mechanistic interpretability", "interpretability", "sparse autoencoder",
+            "red teaming", "jailbreak"]
+arxiv = '(cat:cs.AI OR cat:cs.LG OR cat:cs.CL) AND (all:"mechanistic interpretability" OR all:"AI alignment" OR all:"AI safety")'
+
+[[topic]]
+name = "Physics-informed ML and scientific computing"
+tier = 3
+keywords = ["physics-informed", "neural operator", "surrogate model", "scientific computing", "scientific machine learning"]
+arxiv = '(all:"physics-informed" OR all:"neural operator" OR all:"scientific machine learning") AND (cat:cs.LG OR cat:physics.comp-ph OR cat:physics.flu-dyn)'

@@ -1,0 +1,175 @@
+#!/usr/bin/python3 -I
+"""dashboardctl: status and a few fixed actions for the dashboard. Works over SSH.
+
+  dashboardctl status               units, health, memory, installed version (no sudo)
+  dashboardctl restart              restart the backend
+  dashboardctl logs [N]             last N journal lines of backend and display helper (default 50, max 500)
+  dashboardctl kiosk start|stop     bring the kiosk to the screen / end the kiosk session
+  dashboardctl display wake|restore|status    ask the display helper (needs root: it calls sudo for you)
+
+There is no pass-through to a shell and no free-form arguments. Privileged actions call `sudo`, which asks for your
+password. No NOPASSWD rule exists or is ever added.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+SELF = os.path.realpath(__file__)
+OPT = "/opt/personal-dashboard"
+HEALTH = "http://127.0.0.1:8750/api/health"
+SOCK = "/run/dashboard/display.sock"
+BACKUPS = "/var/lib/dashboard/backups"
+UNITS = ("dashboard-backend.service", "dashboard-display.socket", "dashboard-display.service",
+         "dashboard-kiosk.service", "dashboard-backup.timer")
+
+
+def run(argv: list[str], timeout: float = 10) -> tuple[int, str]:
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 127, str(exc)
+
+
+def as_root(argv: list[str]) -> int:
+    return subprocess.call(argv if os.geteuid() == 0 else ["sudo", *argv])
+
+
+def human_age(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    for unit, size in (("d", 86400), ("h", 3600), ("min", 60)):
+        if seconds >= size:
+            return f"{seconds // size} {unit}"
+    return f"{seconds} s"
+
+
+def parse_version(text: str) -> dict:
+    """VERSION file written by install.sh: key=value lines."""
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"^([a-z_]+)=(.*)$", line.strip())
+        if m:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def unit_line(unit: str) -> str:
+    _, active = run(["systemctl", "is-active", unit])
+    _, enabled = run(["systemctl", "is-enabled", unit])
+    return f"{unit:<28} {active.splitlines()[0] if active else '?':<10} {enabled.splitlines()[0] if enabled else '?'}"
+
+
+def helper_call(op: str) -> dict:
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(3)
+    try:
+        s.connect(SOCK)
+        s.sendall((json.dumps({"op": op}) + "\n").encode())
+        return json.loads(s.recv(4096))
+    finally:
+        s.close()
+
+
+def cmd_status() -> int:
+    print("units (name, active, enabled-at-boot):")
+    for u in UNITS:
+        print("  " + unit_line(u))
+    _, pid = run(["systemctl", "show", "-p", "MainPID", "--value", "dashboard-backend.service"])
+    if pid.isdigit() and int(pid) > 0:
+        try:
+            status = open(f"/proc/{pid}/status").read()
+            rss = int(re.search(r"VmRSS:\s+(\d+) kB", status).group(1)) // 1024
+            uid = re.search(r"Uid:\s+(\d+)", status).group(1)
+            user = run(["id", "-nu", uid])[1]
+            print(f"backend: pid {pid}, user {user}, {rss} MB RSS (cap 300 MB)")
+        except (OSError, AttributeError):
+            print(f"backend: pid {pid}")
+    try:
+        with urllib.request.urlopen(HEALTH, timeout=3) as r:
+            h = json.load(r)
+        print(f"health: ok, version {h.get('version')}, up {human_age(h.get('uptime_s', 0))}, "
+              f"last page poll {h.get('ui_last_poll_age_s')} s ago")
+    except (OSError, ValueError):
+        print("health: NOT RESPONDING on 127.0.0.1:8750")
+    try:
+        meminfo = open("/proc/meminfo").read()
+        avail = int(re.search(r"MemAvailable:\s+(\d+) kB", meminfo).group(1)) // 1024
+        print(f"memory available: {avail} MB")
+    except (OSError, AttributeError):
+        pass
+    try:
+        v = parse_version(open(f"{OPT}/VERSION").read())
+        print(f"installed copy: commit {v.get('commit', '?')}{' (uncommitted changes)' if v.get('dirty') == 'yes' else ''}, "
+              f"installed {v.get('installed', '?')}")
+        if v.get("source"):
+            rc, head = run(["git", "-C", v["source"], "rev-parse", "--short", "HEAD"])
+            if rc == 0 and head != v.get("commit"):
+                print(f"  repo is at {head}: the installed copy is OUT OF DATE (run: sudo ./install.sh app)")
+    except OSError:
+        print("installed copy: not installed")
+    try:
+        names = sorted(n for n in os.listdir(BACKUPS) if re.match(r"^dashboard-\d{8}\.db$", n))
+        if names:
+            age = time.time() - os.stat(os.path.join(BACKUPS, names[-1])).st_mtime
+            print(f"backups: {len(names)} kept, newest {names[-1]} ({human_age(age)} ago){'  <- STALE' if age > 2 * 86400 else ''}")
+        else:
+            print("backups: none yet")
+    except PermissionError:
+        print("backups: folder is private to the dashboard user (use: sudo ls /var/lib/dashboard/backups)")
+    except OSError:
+        print("backups: folder not created yet")
+    rc, sess = run(["loginctl", "list-sessions", "--no-legend"])
+    kiosk = [k for k in (l.split() for l in sess.splitlines()) if len(k) >= 7 and k[2] == "kiosk" and k[5] == "user"]
+    print("kiosk session: " + (", ".join(f"{k[0]} on {k[6]}" for k in kiosk) if kiosk else "none"))
+    if os.geteuid() == 0:
+        try:
+            print("display helper:", json.dumps(helper_call("status")))
+        except (OSError, ValueError) as exc:
+            print("display helper: not reachable:", exc)
+    else:
+        print("display helper: run `dashboardctl display status` for details (needs root)")
+    return 0
+
+
+def cmd_display(op: str) -> int:
+    if os.geteuid() != 0:                       # the helper only talks to root and the backend user
+        return subprocess.call(["sudo", "/usr/bin/python3", "-I", SELF, "display", op])
+    try:
+        print(json.dumps(helper_call(op)))
+        return 0
+    except (OSError, ValueError) as exc:
+        print("display helper not reachable:", exc, file=sys.stderr)
+        return 1
+
+
+def main(argv: list[str]) -> int:
+    a = argv[1:]
+    if a == ["status"]:
+        return cmd_status()
+    if a == ["restart"]:
+        return as_root(["systemctl", "restart", "dashboard-backend.service"])
+    if a[:1] == ["logs"] and len(a) <= 2:
+        n = a[1] if len(a) == 2 else "50"
+        if not (n.isdigit() and 1 <= int(n) <= 500):
+            print("logs: N must be a number from 1 to 500", file=sys.stderr)
+            return 2
+        return as_root(["journalctl", "-u", "dashboard-backend", "-u", "dashboard-display", "-n", n, "--no-pager"])
+    if a == ["kiosk", "start"]:
+        return as_root(["systemctl", "start", "dashboard-kiosk.service"])
+    if a == ["kiosk", "stop"]:
+        return as_root(["loginctl", "terminate-user", "kiosk"])
+    if len(a) == 2 and a[0] == "display" and a[1] in ("wake", "restore", "status"):
+        return cmd_display(a[1])
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

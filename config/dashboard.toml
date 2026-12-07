@@ -1,0 +1,26 @@
+# Dashboard configuration. No secrets in this file.
+# After installing, the live copy is /etc/dashboard/dashboard.toml. Apply changes with: dashboardctl restart
+
+[server]
+host = "127.0.0.1"          # must be loopback; for remote viewing put a reverse proxy in front (for example `tailscale serve`)
+port = 8750
+allowed_hosts = ["127.0.0.1:8750", "localhost:8750"]
+
+[locale]
+timezone = "Europe/Berlin"  # IANA name, for example America/New_York, Asia/Tokyo, Europe/Paris
+language = "en-GB"          # BCP 47 tag for dates and numbers, for example en-US, de-DE, fr-FR
+hour12 = false              # true for a 12-hour clock
+temperature_unit = "celsius"   # celsius | fahrenheit
+wind_unit = "kmh"              # kmh | mph | ms | kn
+
+[modules]
+# Available: host, weather, news, aitech, research, opportunities, prayer, calendar, gmail, gtasks.
+#   prayer                     needs a [prayer] section in sources.toml (see the commented example there)
+#   calendar, gmail, gtasks    need a Google sign-in first (README, "Google Calendar, Gmail and Tasks")
+enabled = ["host", "weather", "news", "aitech", "research", "opportunities"]
+
+[display]
+socket = "/run/dashboard/display.sock"
+
+# [notify]
+# server = "https://ntfy.sh"    # ntfy server for "Send to my devices"; the topic is created by `sudo ./install.sh ntfy`

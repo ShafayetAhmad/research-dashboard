@@ -1,0 +1,14 @@
+#!/bin/sh
+# Switch the screen to the kiosk VT (KIOSK_VT in /etc/dashboard/hardware.conf, default 3).
+# At boot a desktop login screen may grab the screen after this unit starts, so retry a few times.
+# It stops as soon as the kiosk VT is in front, so it never pulls anyone back later.
+VT=3
+[ -r /etc/dashboard/hardware.conf ] && VT="$(sed -n 's/^KIOSK_VT=["]*\([0-9][0-9]*\)["]*$/\1/p' /etc/dashboard/hardware.conf | tail -1)"
+case "$VT" in [1-9]|1[0-2]) ;; *) VT=3 ;; esac
+for i in 1 2 3 4 5; do
+  chvt "$VT"
+  sleep 6
+  [ "$(fgconsole 2>/dev/null)" = "$VT" ] && exit 0
+done
+echo "kiosk-to-front: VT $VT did not stay in front after 5 tries (press Ctrl+Alt+F$VT to switch by hand)" >&2
+exit 0

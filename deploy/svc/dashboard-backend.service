@@ -1,0 +1,52 @@
+[Unit]
+Description=Personal dashboard backend (loopback only)
+Documentation=file:///opt/personal-dashboard/
+# The display helper socket is optional: without it Screen off and Brightness are shown as unavailable.
+Wants=dashboard-display.socket
+After=dashboard-display.socket
+# No network dependency on purpose: the dashboard must come up with no internet and show stale data honestly.
+
+[Service]
+Type=simple
+User=dashboard
+Group=dashboard
+Environment=PYTHONPATH=/opt/personal-dashboard/backend
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=DASHBOARD_CONFIG=/etc/dashboard/dashboard.toml
+Environment=DASHBOARD_STATE_DIR=/var/lib/dashboard
+Environment=DASHBOARD_FRONTEND_DIR=/opt/personal-dashboard/frontend
+WorkingDirectory=/var/lib/dashboard
+ExecStart=/usr/bin/python3 -s -m dashboard
+StateDirectory=dashboard
+StateDirectoryMode=0750
+Restart=always
+RestartSec=3
+MemoryHigh=250M
+MemoryMax=300M
+CPUQuota=25%
+TasksMax=64
+LogRateLimitIntervalSec=30
+LogRateLimitBurst=300
+# Sandbox. /proc and /sys stay readable (the host collector needs them): no ProcSubset=pid.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+[Unit]
+Description=Dashboard database backup (SQLite online backup, keeps 14)
+
+[Service]
+Type=oneshot
+User=dashboard
+Group=dashboard
+Environment=DASHBOARD_STATE_DIR=/var/lib/dashboard
+ExecStart=/usr/bin/python3 -s /opt/personal-dashboard/bin/backup-db.py
+StateDirectory=dashboard
+StateDirectoryMode=0750
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=100M
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+IPAddressDeny=any

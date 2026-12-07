@@ -1,0 +1,14 @@
+[Unit]
+Description=Dashboard display helper socket
+
+[Socket]
+# systemd creates the socket, so the helper needs no extra group to share it with the backend (user dashboard).
+ListenStream=/run/dashboard/display.sock
+SocketUser=dashctl
+SocketGroup=dashboard
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

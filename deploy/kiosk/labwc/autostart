@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run by labwc at start-up (sh). Output and rotation come from /etc/dashboard/hardware.conf,
+# so they can be changed without touching this file.
+[ -r /etc/dashboard/hardware.conf ] && . /etc/dashboard/hardware.conf
+wlr-randr --output "${OUTPUT:-eDP-1}" --transform "${TRANSFORM:-90}" --scale 1 >/dev/null 2>&1
+/opt/personal-dashboard/kiosk/kiosk-run >/dev/null 2>&1 &

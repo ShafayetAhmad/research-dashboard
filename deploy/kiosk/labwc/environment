@@ -1,0 +1,7 @@
+# labwc environment for the kiosk session. Rendered from /etc/dashboard/hardware.conf by install.sh.
+# @IF:DRM_DEVICE@
+# Machines with two GPUs: only this device drives the panel.
+WLR_DRM_DEVICES=@DRM_DEVICE@
+# @ENDIF@
+XDG_CURRENT_DESKTOP=labwc
+XDG_SESSION_TYPE=wayland

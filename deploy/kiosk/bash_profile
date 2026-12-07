@@ -1,0 +1,5 @@
+# Kiosk user login: start the kiosk session on its own VT only. Other terminals stay plain shells.
+# Rendered from /etc/dashboard/hardware.conf by install.sh.
+if [ "$(tty)" = "/dev/tty@KIOSK_VT@" ]; then
+  exec /opt/personal-dashboard/kiosk/start-session
+fi

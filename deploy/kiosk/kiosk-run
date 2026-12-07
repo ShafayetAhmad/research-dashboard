@@ -1,0 +1,27 @@
+#!/bin/sh
+# Keeps the browser running full-screen on the dashboard. Started by labwc's autostart.
+# - waits for the backend before (re)starting the browser, so it never lands on an error page
+# - restarts the browser if it exits or crashes; backs off if it keeps dying within seconds
+# - the browser runs in its own memory-capped scope when the user manager allows it
+# Single instance: a second copy exits at once instead of fighting over the browser profile.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/kiosk-run.lock"
+flock -n 9 || exit 0
+[ -r /etc/dashboard/hardware.conf ] && . /etc/dashboard/hardware.conf
+URL="${KIOSK_URL:-http://127.0.0.1:8750/?kiosk=1}"
+HEALTH="http://127.0.0.1:8750/api/health"
+PROFILE="$HOME/.config/dashboard-kiosk-browser"
+mkdir -p "$PROFILE"
+quick=0
+while :; do
+  until curl -fsS --max-time 3 "$HEALTH" >/dev/null 2>&1; do sleep 3; done
+  started=$(date +%s)
+  systemd-run --user --scope --quiet -p MemoryHigh="${KIOSK_MEMORY_HIGH:-1000M}" -p MemoryMax="${KIOSK_MEMORY_MAX:-1200M}" -- \
+    "${BROWSER:-google-chrome}" --kiosk --ozone-platform=wayland --user-data-dir="$PROFILE" \
+      --no-first-run --no-default-browser-check --disable-infobars --noerrdialogs \
+      --disable-session-crashed-bubble --hide-crash-restore-bubble \
+      --disable-features=Translate,MediaRouter --overscroll-history-navigation=0 --disable-pinch \
+      --password-store=basic --disk-cache-size=33554432 "$URL" >/dev/null 2>&1
+  [ "$?" -eq 127 ] && sleep 30   # command not found: do not spin
+  if [ $(( $(date +%s) - started )) -lt 20 ]; then quick=$((quick + 1)); else quick=0; fi
+  [ "$quick" -gt 5 ] && sleep 60 || sleep 2
+done

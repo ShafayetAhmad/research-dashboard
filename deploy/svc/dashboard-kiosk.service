@@ -1,0 +1,32 @@
+[Unit]
+Description=Bring the dashboard kiosk VT to the screen at boot
+Wants=dashboard-backend.service
+After=dashboard-backend.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Rendered from /etc/dashboard/hardware.conf by install.sh.
+# getty@tty@KIOSK_VT@ auto-logs in the kiosk user, whose login starts labwc and the browser.
+ExecStart=/usr/bin/systemctl start getty@tty@KIOSK_VT@.service
+ExecStart=/opt/personal-dashboard/bin/kiosk-to-front
+# Root oneshot, so keep it small. It needs /dev/tty0 (no PrivateDevices) and the systemd bus (AF_UNIX).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target
